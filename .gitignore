@@ -1,0 +1,27 @@
+# Go binaries
+/bin/
+/dist/
+
+# Environment variables and secrets
+.env
+.env.*
+
+# SQLite databases (personal data)
+*.db
+*.sqlite
+*.sqlite3
+
+# Local application data
+/data/
+
+# IDE
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test coverage
+coverage.out
+coverage.html
