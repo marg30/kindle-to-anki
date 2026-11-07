@@ -243,3 +243,61 @@ func TestImportEmptyDatabase(t *testing.T) {
 	}
 
 }
+
+func TestListBooks(t *testing.T) {
+	db := createTestDB(t)
+	_, err := db.Exec(`
+		INSERT INTO WORDS (id, word, stem, lang, category)
+		VALUES ('word-1', 'Häuser', 'Haus', 'de', 'noun');
+		INSERT INTO BOOK_INFO (id, title, authors, lang)
+		VALUES ('book-10', 'German Stories', 'Example Author', 'de'),
+			   ('book-20', 'More German Stories', 'Another Author', 'de');
+		INSERT INTO LOOKUPS (id, word_key, book_key, usage)
+		VALUES ('lookup-100', 'word-1', 'book-10', 'Die Häuser stehen am Fluss.'),
+			   ('lookup-101', 'word-1', 'book-20', 'Die alten Häuser sind schön.');
+	`)
+	if err != nil {
+		t.Fatalf("insert test data: %v", err)
+	}
+
+	got, err := ListBooks(context.Background(), db)
+	if err != nil {
+		t.Fatalf("ListBooks() error = %v", err)
+	}
+
+	if len(got) != 2 {
+		t.Fatalf("ListBooks() returned %d books, want 2", len(got))
+	}
+}
+
+func TestImportBook(t *testing.T) {
+	db := createTestDB(t)
+	_, err := db.Exec(`
+		INSERT INTO BOOK_INFO (id, title, authors, lang)
+		VALUES ('book-10', 'German Stories', 'Example Author', 'de');
+	`)
+	if err != nil {
+		t.Fatalf("insert test data: %v", err)
+	}
+
+	got, err := ImportBook(context.Background(), db, "book-10")
+	if err != nil {
+		t.Fatalf("ImportBook() error = %v", err)
+	}
+
+	if len(got) != 0 {
+		t.Fatalf("ImportBook() returned %d occurrences, want 0", len(got))
+	}
+}
+
+func TestImportBookNotFound(t *testing.T) {
+	db := createTestDB(t)
+	got, err := ImportBook(context.Background(), db, "non-existent-book")
+	if err != nil {
+		t.Fatalf("ImportBook() error = %v", err)
+	}
+
+	if len(got) != 0 {
+		t.Fatalf("ImportBook() returned %d occurrences, want 0", len(got))
+	}
+}
