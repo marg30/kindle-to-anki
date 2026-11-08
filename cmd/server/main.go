@@ -11,11 +11,26 @@ import (
 
 	"github.com/marg30/kindle-to-anki/internal/database"
 	"github.com/marg30/kindle-to-anki/internal/dictionary"
+	"github.com/marg30/kindle-to-anki/internal/exporter"
 	"github.com/marg30/kindle-to-anki/internal/importer"
 )
 
+func buildAnkiNote(
+	entry importer.WordOccurrence,
+	definition *dictionary.Definition,
+) exporter.AnkiNote {
+	return exporter.AnkiNote{
+		Word:         entry.Vocabulary.Word,
+		Definition:   definition.Meaning,
+		PartOfSpeech: definition.PartOfSpeech,
+		Sentence:     entry.Context,
+		Book:         entry.Book.Title,
+	}
+}
+
 func main() {
 	dbPath := flag.String("db", "", "Path to Kindle vocab.db")
+	outputPath := flag.String("output", "vocabulary.tsv", "Path to output TSV file")
 	flag.Parse()
 
 	if *dbPath == "" {
@@ -40,6 +55,8 @@ func main() {
 
 	dict := dictionary.DwdsDictionary{}
 
+	ankiNotes := make([]exporter.AnkiNote, 0, len(entries))
+
 	for i, entry := range entries {
 		definition, err := dict.Lookup(ctx, entry.Vocabulary.Word)
 
@@ -53,11 +70,20 @@ func main() {
 			continue
 		}
 
-		fmt.Printf("%d. %s\n", i+1, definition.Word)
-		fmt.Printf("   Definition: %s\n", definition.Meaning)
-		fmt.Printf("   Part of speech: %s\n", definition.PartOfSpeech)
-		fmt.Printf("   Context: %s\n\n", entry.Context)
+		ankiNote := buildAnkiNote(entry, definition)
+		ankiNotes = append(ankiNotes, ankiNote)
+		fmt.Printf("%d. %s: %s (%s)\n", i+1, ankiNote.Word, ankiNote.Definition, ankiNote.PartOfSpeech)
 
 		time.Sleep(100 * time.Millisecond)
+
+		if i >= 9 {
+			fmt.Println("... (truncated output)")
+			break
+		}
+
+		err = exporter.ExportTSV(ankiNotes, *outputPath)
+		if err != nil {
+			log.Fatalf("exporting to TSV: %v", err)
+		}
 	}
 }
