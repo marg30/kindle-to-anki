@@ -3,6 +3,7 @@ package dictionary
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -43,6 +44,8 @@ func NewDWDSClient() *DWDSClient {
 	}
 }
 
+var ErrNotFound = errors.New("dictionary entry not found")
+
 func (d *DWDSClient) FetchEntry(
 	ctx context.Context,
 	url string,
@@ -76,14 +79,13 @@ func (dict DwdsDictionary) Lookup(ctx context.Context, word string) (*Definition
 	}
 	bodyStr := string(body)
 	if bodyStr == "[]" {
-		return nil, fmt.Errorf("word not found: %s", word)
+		return nil, ErrNotFound
 	}
 	var entries []DWDSWordEntry
 	err = json.Unmarshal(body, &entries)
 	if err != nil {
 		return nil, fmt.Errorf("decode DWDS response: %w", err)
 	}
-	println(entries[0].URL)
 
 	client := DWDSClient{}
 	scrappedBody, err := client.FetchEntry(ctx, entries[0].URL)
@@ -99,9 +101,6 @@ func (dict DwdsDictionary) Lookup(ctx context.Context, word string) (*Definition
 		Meaning:      meaning,
 		PartOfSpeech: entries[0].PartOfSpeech,
 	}
-
-	fmt.Println(definition.Meaning, definition.PartOfSpeech, definition.Word)
-
 	return definition, nil
 }
 
