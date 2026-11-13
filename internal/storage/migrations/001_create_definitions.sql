@@ -1,0 +1,7 @@
+CREATE TABLE IF NOT EXISTS definitions (
+    word TEXT PRIMARY KEY,
+    meaning TEXT NOT NULL,
+    part_of_speech TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);

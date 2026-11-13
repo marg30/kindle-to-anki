@@ -13,6 +13,7 @@ import (
 	"github.com/marg30/kindle-to-anki/internal/dictionary"
 	"github.com/marg30/kindle-to-anki/internal/exporter"
 	"github.com/marg30/kindle-to-anki/internal/importer"
+	"github.com/marg30/kindle-to-anki/internal/storage"
 )
 
 func buildAnkiNote(
@@ -20,12 +21,32 @@ func buildAnkiNote(
 	definition *dictionary.Definition,
 ) exporter.AnkiNote {
 	return exporter.AnkiNote{
-		Word:         entry.Vocabulary.Word,
+		Word:         definition.Word,
 		Definition:   definition.Meaning,
 		PartOfSpeech: definition.PartOfSpeech,
 		Sentence:     entry.Context,
 		Book:         entry.Book.Title,
 	}
+}
+
+func processVocabulary(
+	ctx context.Context,
+	store storage.VocabularyStore,
+	dict dictionary.Dictionary,
+	word string,
+) (*dictionary.Definition, error) {
+	definition, err := dict.Lookup(ctx, word)
+
+	if err != nil {
+		if errors.Is(err, dictionary.ErrNotFound) {
+			fmt.Printf("%s: No definition found.\n", word)
+			return nil, nil
+		}
+
+		log.Printf("Could not look up %q: %v", word, err)
+		return nil, err
+	}
+	return definition, nil
 }
 
 func main() {
@@ -40,7 +61,19 @@ func main() {
 
 	ctx := context.Background()
 
-	db, err := database.OpenSQLite(ctx, *dbPath)
+	dbVocab, err := database.OpenSQLite(ctx, "vocabulary.db", "rwc")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer dbVocab.Close()
+
+	if err := storage.Migrate(ctx, dbVocab); err != nil {
+		log.Fatal(err)
+	}
+
+	store := storage.NewSQLiteStore(dbVocab)
+
+	db, err := database.OpenSQLite(ctx, *dbPath, "ro")
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -58,15 +91,10 @@ func main() {
 	ankiNotes := make([]exporter.AnkiNote, 0, len(entries))
 
 	for i, entry := range entries {
-		definition, err := dict.Lookup(ctx, entry.Vocabulary.Word)
 
-		if err != nil {
-			if errors.Is(err, dictionary.ErrNotFound) {
-				fmt.Printf("%s: No definition found.\n", entry.Vocabulary.Word)
-				continue
-			}
-
-			log.Printf("Could not look up %q: %v", entry.Vocabulary.Word, err)
+		definition, err := processVocabulary(ctx, store, dict, entry.Vocabulary.Word)
+		if err != nil || definition == nil {
+			log.Printf("processing vocabulary for word '%s': %v", entry.Vocabulary.Word, err)
 			continue
 		}
 
