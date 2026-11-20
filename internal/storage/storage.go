@@ -10,6 +10,6 @@ import (
 var ErrNotFound = errors.New("record not found")
 
 type VocabularyStore interface {
-	SaveDefinition(ctx context.Context, definition dictionary.Definition) error
+	SaveDefinition(ctx context.Context, word string, definition dictionary.Definition) error
 	GetDefinition(ctx context.Context, word string) (*dictionary.Definition, error)
 }

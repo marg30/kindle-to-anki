@@ -20,8 +20,14 @@ func buildAnkiNote(
 	entry importer.WordOccurrence,
 	definition *dictionary.Definition,
 ) exporter.AnkiNote {
+	word := definition.Word
+
+	if definition.Article != "" {
+		word = definition.Article + " " + word
+	}
+
 	return exporter.AnkiNote{
-		Word:         definition.Word,
+		Word:         word,
 		Definition:   definition.Meaning,
 		PartOfSpeech: definition.PartOfSpeech,
 		Sentence:     entry.Context,
@@ -35,17 +41,33 @@ func processVocabulary(
 	dict dictionary.Dictionary,
 	word string,
 ) (*dictionary.Definition, error) {
+	// Retrieve or save definitions.
+
+	storedDefinition, err := store.GetDefinition(ctx, word)
+	if err != nil && !errors.Is(err, storage.ErrNotFound) {
+		log.Printf("Could not retrieve definition for %q: %v", word, err)
+	}
+
+	if storedDefinition != nil {
+		log.Printf("Definition for %q found in local store.", word)
+		return storedDefinition, nil
+	}
 	definition, err := dict.Lookup(ctx, word)
 
 	if err != nil {
 		if errors.Is(err, dictionary.ErrNotFound) {
-			fmt.Printf("%s: No definition found.\n", word)
+			log.Printf("%s: No definition found.\n", word)
 			return nil, nil
 		}
 
 		log.Printf("Could not look up %q: %v", word, err)
 		return nil, err
 	}
+	err = store.SaveDefinition(ctx, word, *definition)
+	if err != nil {
+		log.Printf("Could not save definition for %q: %v", word, err)
+	}
+
 	return definition, nil
 }
 
@@ -108,10 +130,9 @@ func main() {
 			fmt.Println("... (truncated output)")
 			break
 		}
-
-		err = exporter.ExportTSV(ankiNotes, *outputPath)
-		if err != nil {
-			log.Fatalf("exporting to TSV: %v", err)
-		}
+	}
+	err = exporter.ExportTSV(ankiNotes, *outputPath)
+	if err != nil {
+		log.Fatalf("exporting to TSV: %v", err)
 	}
 }

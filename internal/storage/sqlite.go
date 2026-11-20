@@ -17,6 +17,7 @@ func NewSQLiteStore(db *sql.DB) *SQLiteStore {
 
 func (s *SQLiteStore) SaveDefinition(
 	ctx context.Context,
+	word string,
 	definition dictionary.Definition,
 ) error {
 	query := `
@@ -31,7 +32,7 @@ func (s *SQLiteStore) SaveDefinition(
 	_, err := s.db.ExecContext(
 		ctx,
 		query,
-		definition.Word,
+		word,
 		definition.Meaning,
 		definition.PartOfSpeech,
 	)

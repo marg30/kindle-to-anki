@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/PuerkitoBio/goquery"
@@ -16,6 +17,7 @@ type Definition struct {
 	Word         string
 	Meaning      string
 	PartOfSpeech string
+	Article      string
 }
 
 type Dictionary interface {
@@ -94,12 +96,19 @@ func (dict DwdsDictionary) Lookup(ctx context.Context, word string) (*Definition
 	}
 
 	meaning := scrappedBody.Find(".dwdswb-definition").Eq(0).Text()
-	word = scrappedBody.Find(".dwdswb-ft-lemmaansatz").Eq(0).Text()
+	lemma := scrappedBody.Find(".dwdswb-ft-lemmaansatz").Eq(0).Text()
+	var article string
+	fmt.Println("Lemma:", lemma)
+	if strings.Contains(lemma, ", ") {
+		article = strings.Split(lemma, ", ")[1]
+	}
+	fmt.Println("Article:", article)
 
 	definition := &Definition{
 		Word:         word,
 		Meaning:      meaning,
 		PartOfSpeech: entries[0].PartOfSpeech,
+		Article:      article,
 	}
 	return definition, nil
 }
