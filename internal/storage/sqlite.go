@@ -60,3 +60,46 @@ func (s *SQLiteStore) GetDefinition(
 	}
 	return &definition, nil
 }
+
+func (s *SQLiteStore) GetTranslation(
+	ctx context.Context,
+	text, sourceLang, targetLang string,
+) (string, error) {
+	query := `
+		SELECT translation
+		FROM translations
+		WHERE text = ? AND source_lang = ? AND target_lang = ?
+	`
+	row := s.db.QueryRowContext(ctx, query, text, sourceLang, targetLang)
+	var translation string
+	err := row.Scan(&translation)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return "", ErrNotFound
+		}
+		return "", err
+	}
+	return translation, nil
+}
+
+func (s *SQLiteStore) SaveTranslation(
+	ctx context.Context,
+	text, sourceLang, targetLang, translation string,
+) error {
+	query := `
+		INSERT INTO translations (text, source_lang, target_lang, translation)
+		VALUES (?, ?, ?, ?)
+		ON CONFLICT(text, source_lang, target_lang) DO UPDATE SET
+			translation = excluded.translation,
+			updated_at = CURRENT_TIMESTAMP
+	`
+	_, err := s.db.ExecContext(
+		ctx,
+		query,
+		text,
+		sourceLang,
+		targetLang,
+		translation,
+	)
+	return err
+}

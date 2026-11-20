@@ -6,12 +6,14 @@ import (
 )
 
 type AnkiNote struct {
-	Word         string
-	Definition   string
-	PartOfSpeech string
-	Sentence     string
-	Translation  string
-	Book         string
+	Word                  string
+	Definition            string
+	PartOfSpeech          string
+	Sentence              string
+	Translation           string
+	SentenceTranslation   string
+	DefinitionTranslation string
+	Book                  string
 }
 
 func ExportTSV(notes []AnkiNote, outputPath string) error {
@@ -31,6 +33,8 @@ func ExportTSV(notes []AnkiNote, outputPath string) error {
 		"PartOfSpeech",
 		"Sentence",
 		"Translation",
+		"SentenceTranslation",
+		"DefinitionTranslation",
 		"Book",
 	}
 
@@ -46,6 +50,8 @@ func ExportTSV(notes []AnkiNote, outputPath string) error {
 			note.PartOfSpeech,
 			note.Sentence,
 			note.Translation,
+			note.SentenceTranslation,
+			note.DefinitionTranslation,
 			note.Book,
 		}
 
