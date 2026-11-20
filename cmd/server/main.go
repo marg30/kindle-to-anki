@@ -164,21 +164,15 @@ func main() {
 		definition, err := processVocabulary(ctx, store, dict, entry.Vocabulary.Word)
 		if err != nil || definition == nil {
 			log.Printf("processing vocabulary for word '%s': %v", entry.Vocabulary.Word, err)
+			translated_word, _ := getOrTranslate(ctx, store, translator, entry.Vocabulary.Word, "de", "en")
+			translated_context, _ := getOrTranslate(ctx, store, translator, entry.Context, "de", "en")
+			ankiNote := buildAnkiNote(entry, definition, "", translated_context, translated_word)
+			ankiNotes = append(ankiNotes, ankiNote)
 			continue
 		}
 		translated_definition, err := getOrTranslate(ctx, store, translator, definition.Meaning, "de", "en")
-		if err != nil {
-			log.Printf("translating definition for word '%s': %v", entry.Vocabulary.Word, err)
-		} else {
-			log.Printf("Translated definition for word '%s': %s", entry.Vocabulary.Word, translated_definition)
-		}
 		translated_context, err := getOrTranslate(ctx, store, translator, entry.Context, "de", "en")
 		translated_word, err := getOrTranslate(ctx, store, translator, entry.Vocabulary.Word, "de", "en")
-		if err != nil {
-			log.Printf("translating context for word '%s': %v", entry.Vocabulary.Word, err)
-		} else {
-			log.Printf("Translated context for word '%s': %s", entry.Vocabulary.Word, translated_context)
-		}
 
 		ankiNote := buildAnkiNote(entry, definition, translated_definition, translated_context, translated_word)
 		ankiNotes = append(ankiNotes, ankiNote)
