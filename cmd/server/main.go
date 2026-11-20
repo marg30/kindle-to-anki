@@ -14,6 +14,7 @@ import (
 	"github.com/marg30/kindle-to-anki/internal/exporter"
 	"github.com/marg30/kindle-to-anki/internal/importer"
 	"github.com/marg30/kindle-to-anki/internal/storage"
+	"github.com/marg30/kindle-to-anki/internal/translator"
 )
 
 func buildAnkiNote(
@@ -112,7 +113,18 @@ func main() {
 
 	ankiNotes := make([]exporter.AnkiNote, 0, len(entries))
 
+	translator := translator.NewGoogleTranslator(ctx)
+
 	for i, entry := range entries {
+
+		fmt.Printf("%d. Processing word: %s with context: %s\n", i+1, entry.Vocabulary.Word, entry.Context)
+
+		translated_context, err := translator.Translate(ctx, entry.Context, "de", "en")
+		if err != nil {
+			log.Printf("translating context for word '%s': %v", entry.Vocabulary.Word, err)
+		} else {
+			log.Printf("Translated context for word '%s': %s", entry.Vocabulary.Word, translated_context)
+		}
 
 		definition, err := processVocabulary(ctx, store, dict, entry.Vocabulary.Word)
 		if err != nil || definition == nil {
