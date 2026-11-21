@@ -62,8 +62,10 @@ func main() {
 	processor := app.NewProcessor(store, dict, trans)
 	application := app.New(processor, *outputPath)
 
-	if err := application.Run(ctx, entries); err != nil {
+	if report, err := application.Run(ctx, entries); err != nil {
 		log.Fatal(err)
+	} else {
+		report.Print()
 	}
 
 	elapsed := time.Since(start)

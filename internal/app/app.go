@@ -26,7 +26,7 @@ func New(
 func (a *App) Run(
 	ctx context.Context,
 	entries []importer.WordOccurrence,
-) error {
+) (Report, error) {
 	notes := make([]exporter.AnkiNote, 0, len(entries))
 	report := Report{}
 	report.Occurrences = len(entries)
@@ -51,5 +51,5 @@ func (a *App) Run(
 			i+1, len(entries), entry.Vocabulary.Word)
 	}
 
-	return exporter.ExportTSV(notes, a.outputPath)
+	return report, exporter.ExportTSV(notes, a.outputPath)
 }
