@@ -28,9 +28,12 @@ func (a *App) Run(
 	entries []importer.WordOccurrence,
 ) error {
 	notes := make([]exporter.AnkiNote, 0, len(entries))
+	report := Report{}
+	report.Occurrences = len(entries)
 
 	for i, entry := range entries {
-		note, err := a.processor.Process(ctx, entry)
+		note, stats, err := a.processor.Process(ctx, entry)
+		report.addProcessStats(stats)
 		if err != nil {
 			log.Printf(
 				"Could not process %q: %v",
@@ -39,6 +42,8 @@ func (a *App) Run(
 			)
 			continue
 		}
+
+		report.Successful++
 
 		notes = append(notes, note)
 

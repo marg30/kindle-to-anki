@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"time"
 
 	"github.com/marg30/kindle-to-anki/internal/app"
 	"github.com/marg30/kindle-to-anki/internal/database"
@@ -16,6 +17,8 @@ import (
 )
 
 func main() {
+	start := time.Now()
+
 	dbPath := flag.String("db", "", "Path to Kindle vocab.db")
 	outputPath := flag.String("output", "vocabulary.tsv", "Path to output TSV file")
 	flag.Parse()
@@ -62,4 +65,7 @@ func main() {
 	if err := application.Run(ctx, entries); err != nil {
 		log.Fatal(err)
 	}
+
+	elapsed := time.Since(start)
+	log.Printf("Execution completed: %s", elapsed)
 }
