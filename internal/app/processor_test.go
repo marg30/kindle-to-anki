@@ -70,7 +70,7 @@ func TestProcessVocabularyUsesCachedDefinition(t *testing.T) {
 	trans := &fakeTranslator{}
 	processor := NewProcessor(store, dict, trans)
 
-	got, err := processor.processVocabulary(context.Background(), "Haus")
+	got, _, err := processor.processVocabulary(context.Background(), "Haus")
 	if err != nil {
 		t.Fatalf("processVocabulary() error = %v", err)
 	}
@@ -89,7 +89,7 @@ func TestProcessVocabularyLooksUpAndCachesDefinition(t *testing.T) {
 	trans := &fakeTranslator{}
 	processor := NewProcessor(store, dict, trans)
 
-	got, err := processor.processVocabulary(context.Background(), "Haus")
+	got, _, err := processor.processVocabulary(context.Background(), "Haus")
 	if err != nil {
 		t.Fatalf("processVocabulary() error = %v", err)
 	}
@@ -110,7 +110,7 @@ func TestProcessVocabularyReturnsDictionaryNotFound(t *testing.T) {
 	trans := &fakeTranslator{}
 	processor := NewProcessor(store, dict, trans)
 
-	got, err := processor.processVocabulary(context.Background(), "unbekannt")
+	got, _, err := processor.processVocabulary(context.Background(), "unbekannt")
 	if err != nil {
 		t.Fatalf("processVocabulary() error = %v, want nil for missing dictionary entry", err)
 	}
@@ -125,7 +125,7 @@ func TestProcessVocabularyPropagatesStorageError(t *testing.T) {
 	dict := &fakeDictionary{}
 	trans := &fakeTranslator{}
 	processor := NewProcessor(store, dict, trans)
-	got, err := processor.processVocabulary(context.Background(), "Haus")
+	got, _, err := processor.processVocabulary(context.Background(), "Haus")
 	if !errors.Is(err, storageErr) {
 		t.Fatalf("error = %v, want wrapped storage error", err)
 	}
@@ -139,7 +139,7 @@ func TestGetOrTranslateUsesCache(t *testing.T) {
 	tr := &fakeTranslator{}
 	dict := &fakeDictionary{}
 	processor := NewProcessor(store, dict, tr)
-	got, err := processor.getOrTranslate(context.Background(), "Haus", "de", "es")
+	got, _, err := processor.getOrTranslate(context.Background(), "Haus", "de", "es")
 	if err != nil {
 		t.Fatalf("getOrTranslate() error = %v", err)
 	}
@@ -156,7 +156,7 @@ func TestGetOrTranslateCallsTranslatorAndCaches(t *testing.T) {
 	tr := &fakeTranslator{result: "casa"}
 	dict := &fakeDictionary{}
 	processor := NewProcessor(store, dict, tr)
-	got, err := processor.getOrTranslate(context.Background(), "Haus", "de", "es")
+	got, _, err := processor.getOrTranslate(context.Background(), "Haus", "de", "es")
 	if err != nil {
 		t.Fatalf("getOrTranslate() error = %v", err)
 	}
@@ -180,7 +180,7 @@ func TestGetOrTranslatePropagatesTranslationError(t *testing.T) {
 	tr := &fakeTranslator{err: translateErr}
 	dict := &fakeDictionary{}
 	processor := NewProcessor(store, dict, tr)
-	_, err := processor.getOrTranslate(context.Background(), "Haus", "de", "es")
+	_, _, err := processor.getOrTranslate(context.Background(), "Haus", "de", "es")
 	if !errors.Is(err, translateErr) {
 		t.Fatalf("error = %v, want wrapped translation error", err)
 	}
