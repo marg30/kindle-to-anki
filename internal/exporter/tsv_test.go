@@ -34,12 +34,14 @@ func TestExportTSV(t *testing.T) {
 
 		notes := []AnkiNote{
 			{
-				Word:         "merkwürdig",
-				Definition:   "strange, peculiar",
-				PartOfSpeech: "Adjective",
-				Sentence:     "Das ist merkwürdig.",
-				Translation:  "Eso es extraño.",
-				Book:         "German Stories",
+				Word:                  "merkwürdig",
+				Definition:            "strange, peculiar",
+				PartOfSpeech:          "Adjective",
+				Sentence:              "Das ist merkwürdig.",
+				Translation:           "extraño",
+				SentenceTranslation:   "Eso es extraño.",
+				DefinitionTranslation: "raro, peculiar",
+				Book:                  "German Stories",
 			},
 		}
 
@@ -51,13 +53,15 @@ func TestExportTSV(t *testing.T) {
 		got := readTSV(t, outputPath)
 
 		want := [][]string{
-			{"Word", "Definition", "PartOfSpeech", "Sentence", "Translation", "Book"},
+			{"Word", "Definition", "PartOfSpeech", "Sentence", "Translation", "SentenceTranslation", "DefinitionTranslation", "Book"},
 			{
 				"merkwürdig",
 				"strange, peculiar",
 				"Adjective",
 				"Das ist merkwürdig.",
+				"extraño",
 				"Eso es extraño.",
+				"raro, peculiar",
 				"German Stories",
 			},
 		}
@@ -72,20 +76,24 @@ func TestExportTSV(t *testing.T) {
 
 		notes := []AnkiNote{
 			{
-				Word:         "merkwürdig",
-				Definition:   "strange",
-				PartOfSpeech: "Adjective",
-				Sentence:     "Das ist merkwürdig.",
-				Translation:  "Eso es extraño.",
-				Book:         "Book A",
+				Word:                  "merkwürdig",
+				Definition:            "strange",
+				PartOfSpeech:          "Adjective",
+				Sentence:              "Das ist merkwürdig.",
+				Translation:           "extraño",
+				SentenceTranslation:   "Eso es extraño.",
+				DefinitionTranslation: "raro, peculiar",
+				Book:                  "Book A",
 			},
 			{
-				Word:         "geheimnisvoll",
-				Definition:   "mysterious",
-				PartOfSpeech: "Adjective",
-				Sentence:     "Es war geheimnisvoll.",
-				Translation:  "Era misterioso.",
-				Book:         "Book B",
+				Word:                  "geheimnisvoll",
+				Definition:            "mysterious",
+				PartOfSpeech:          "Adjective",
+				Sentence:              "Es war geheimnisvoll.",
+				Translation:           "misterioso",
+				SentenceTranslation:   "Era misterioso.",
+				DefinitionTranslation: "que tiene misterio",
+				Book:                  "Book B",
 			},
 		}
 
@@ -114,12 +122,14 @@ func TestExportTSV(t *testing.T) {
 
 		notes := []AnkiNote{
 			{
-				Word:         "Beispiel",
-				Definition:   "An example, with a comma",
-				PartOfSpeech: "Noun",
-				Sentence:     "First line.\nSecond line.\nThird line.",
-				Translation:  "A translation\twith a tab",
-				Book:         `A book called "Stories"`,
+				Word:                  "Beispiel",
+				Definition:            "An example, with a comma",
+				PartOfSpeech:          "Noun",
+				Sentence:              "First line.\nSecond line.\nThird line.",
+				Translation:           "example",
+				SentenceTranslation:   "A translation\twith a tab",
+				DefinitionTranslation: "A translated definition",
+				Book:                  `A book called "Stories"`,
 			},
 		}
 
@@ -135,7 +145,9 @@ func TestExportTSV(t *testing.T) {
 			"An example, with a comma",
 			"Noun",
 			"First line.\nSecond line.\nThird line.",
+			"example",
 			"A translation\twith a tab",
+			"A translated definition",
 			`A book called "Stories"`,
 		}
 
@@ -155,7 +167,7 @@ func TestExportTSV(t *testing.T) {
 		got := readTSV(t, outputPath)
 
 		want := [][]string{
-			{"Word", "Definition", "PartOfSpeech", "Sentence", "Translation", "Book"},
+			{"Word", "Definition", "PartOfSpeech", "Sentence", "Translation", "SentenceTranslation", "DefinitionTranslation", "Book"},
 		}
 
 		if !reflect.DeepEqual(got, want) {

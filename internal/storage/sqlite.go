@@ -21,11 +21,12 @@ func (s *SQLiteStore) SaveDefinition(
 	definition dictionary.Definition,
 ) error {
 	query := `
-        INSERT INTO definitions (word, meaning, part_of_speech)
-        VALUES (?, ?, ?)
+        INSERT INTO definitions (word, meaning, part_of_speech, article)
+        VALUES (?, ?, ?, ?)
         ON CONFLICT(word) DO UPDATE SET
             meaning = excluded.meaning,
             part_of_speech = excluded.part_of_speech,
+            article = excluded.article,
             updated_at = CURRENT_TIMESTAMP
     `
 
@@ -35,6 +36,7 @@ func (s *SQLiteStore) SaveDefinition(
 		word,
 		definition.Meaning,
 		definition.PartOfSpeech,
+		definition.Article,
 	)
 
 	return err
@@ -45,18 +47,22 @@ func (s *SQLiteStore) GetDefinition(
 	word string,
 ) (*dictionary.Definition, error) {
 	query := `
-		SELECT word, meaning, part_of_speech
+		SELECT word, meaning, part_of_speech, article
 		FROM definitions
 		WHERE word = ?
 	`
 	row := s.db.QueryRowContext(ctx, query, word)
 	var definition dictionary.Definition
-	err := row.Scan(&definition.Word, &definition.Meaning, &definition.PartOfSpeech)
+	var article sql.NullString
+	err := row.Scan(&definition.Word, &definition.Meaning, &definition.PartOfSpeech, &article)
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return nil, ErrNotFound
 		}
 		return nil, err
+	}
+	if article.Valid {
+		definition.Article = article.String
 	}
 	return &definition, nil
 }
