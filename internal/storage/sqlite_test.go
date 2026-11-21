@@ -79,3 +79,29 @@ func TestMigrateIsIdempotent(t *testing.T) {
 		t.Errorf("applied migration count = %d, want 3", count)
 	}
 }
+
+func TestGetDefinitionWithoutArticle(t *testing.T) {
+	_, store := newTestStore(t)
+	ctx := context.Background()
+
+	definition := dictionary.Definition{
+		Word:         "unerträglich",
+		Meaning:      "schwer zu ertragen",
+		PartOfSpeech: "Adjektiv",
+		Article:      "",
+	}
+
+	err := store.SaveDefinition(ctx, "unerträglich", definition)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	retrieved, err := store.GetDefinition(ctx, "unerträglich")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if retrieved.Article != "" {
+		t.Errorf("expected empty article, got %q", retrieved.Article)
+	}
+}
