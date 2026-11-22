@@ -1,8 +1,8 @@
-
 import { useEffect, useState } from "react";
 import "./App.css";
-import { checkHealth } from "./services/api";
-
+import { checkHealth, getBooksPreview } from "./services/api";
+import { BookSelection } from "./components/BookSelection";
+import type { BookPreview } from "./types/book";
 
 type UploadResponse = {
   uploadId: string;
@@ -13,9 +13,14 @@ type UploadResponse = {
 function App() {
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [previewLoading, setPreviewLoading] = useState(false);
+
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [previewError, setPreviewError] = useState("");
+
   const [upload, setUpload] = useState<UploadResponse | null>(null);
+  const [books, setBooks] = useState<BookPreview[]>([]);
   const [backendStatus, setBackendStatus] = useState("Checking...");
 
   useEffect(() => {
@@ -24,13 +29,14 @@ function App() {
       .catch(() => setBackendStatus("Disconnected"));
   }, []);
 
-
   function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
     const selectedFile = event.target.files?.[0] ?? null;
 
     setError("");
     setMessage("");
+    setPreviewError("");
     setUpload(null);
+    setBooks([]);
 
     if (!selectedFile) {
       setFile(null);
@@ -43,7 +49,9 @@ function App() {
 
     if (!validExtension) {
       setFile(null);
-      setError("Please select a SQLite database (.db, .sqlite or .sqlite3).");
+      setError(
+        "Please select a SQLite database (.db, .sqlite or .sqlite3)."
+      );
       return;
     }
 
@@ -58,6 +66,9 @@ function App() {
     setUploading(true);
     setError("");
     setMessage("");
+    setPreviewError("");
+    setUpload(null);
+    setBooks([]);
 
     try {
       const formData = new FormData();
@@ -77,6 +88,22 @@ function App() {
       setUpload(result);
       setMessage("Database uploaded successfully.");
       setFile(null);
+
+      // Retrieve the books after the upload succeeds.
+      setPreviewLoading(true);
+
+      try {
+        const preview = await getBooksPreview(result.uploadId);
+        setBooks(preview.books);
+      } catch (err) {
+        setPreviewError(
+          err instanceof Error
+            ? err.message
+            : "Could not retrieve books."
+        );
+      } finally {
+        setPreviewLoading(false);
+      }
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Something went wrong."
@@ -84,6 +111,11 @@ function App() {
     } finally {
       setUploading(false);
     }
+  }
+
+  function handleContinue(selectedBookIds: string[]) {
+    // We'll connect this to the processing endpoint in the next step.
+    console.log("Selected book IDs:", selectedBookIds);
   }
 
   const stats = [
@@ -146,6 +178,28 @@ function App() {
           </p>
         )}
       </section>
+
+      {upload && (
+        <section className="panel">
+          <h2>Select books</h2>
+
+          {previewLoading && (
+            <p className="muted">Loading books...</p>
+          )}
+
+          {previewError && (
+            <p className="error-message">{previewError}</p>
+          )}
+
+          {!previewLoading && !previewError && (
+            <BookSelection
+              key={upload.uploadId}
+              books={books}
+              onContinue={handleContinue}
+            />
+          )}
+        </section>
+      )}
 
       <section className="panel">
         <h2>Processing overview</h2>

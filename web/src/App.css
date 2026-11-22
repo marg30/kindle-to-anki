@@ -162,3 +162,54 @@ button:disabled {
     padding: 18px;
   }
 }
+
+.book-selection {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.selection-header,
+.selection-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.book-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.book-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--border-color, #ddd);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.book-item input {
+  margin-top: 0.25rem;
+}
+
+.book-details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.selection-footer {
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-color, #ddd);
+}
+
+.secondary-button {
+  background: transparent;
+  border: 1px solid var(--border-color, #ddd);
+}
