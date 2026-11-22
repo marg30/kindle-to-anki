@@ -95,10 +95,9 @@ func ListBooks(ctx context.Context, db *sql.DB) ([]BookSummary, error) {
 	var booksSummaries []BookSummary
 	for rows.Next() {
 		var bookSummary BookSummary
-		var vocabularyCount, occurrenceCount int
 		if err := rows.Scan(
 			&bookSummary.ID, &bookSummary.ASIN, &bookSummary.Title, &bookSummary.Authors, &bookSummary.Language,
-			&vocabularyCount, &occurrenceCount,
+			&bookSummary.VocabularyCount, &bookSummary.OccurrenceCount,
 		); err != nil {
 			return nil, err
 		}
