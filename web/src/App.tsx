@@ -1,6 +1,8 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import "./App.css";
+import { checkHealth } from "./services/api";
+
 
 type UploadResponse = {
   uploadId: string;
@@ -14,6 +16,14 @@ function App() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [upload, setUpload] = useState<UploadResponse | null>(null);
+  const [backendStatus, setBackendStatus] = useState("Checking...");
+
+  useEffect(() => {
+    checkHealth()
+      .then(() => setBackendStatus("Connected"))
+      .catch(() => setBackendStatus("Disconnected"));
+  }, []);
+
 
   function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
     const selectedFile = event.target.files?.[0] ?? null;
@@ -89,6 +99,7 @@ function App() {
         <div>
           <h1>Kindle to Anki</h1>
           <p>Import, process and export your Kindle vocabulary.</p>
+          <p>Backend: {backendStatus}</p>
         </div>
         <span className="status-badge">Local app</span>
       </header>
