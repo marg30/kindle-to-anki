@@ -59,7 +59,7 @@ func main() {
 	dict := dictionary.DwdsDictionary{}
 	trans := translator.NewGoogleTranslator()
 
-	processor := app.NewProcessor(store, dict, trans)
+	processor := app.NewProcessor(store, dict, trans, "en")
 	application := app.New(processor, *outputPath)
 
 	if report, err := application.Run(ctx, entries); err != nil {

@@ -4,14 +4,20 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/marg30/kindle-to-anki/internal/app"
 	"github.com/marg30/kindle-to-anki/internal/database"
+	"github.com/marg30/kindle-to-anki/internal/dictionary"
 	"github.com/marg30/kindle-to-anki/internal/importer"
+	"github.com/marg30/kindle-to-anki/internal/storage"
+	"github.com/marg30/kindle-to-anki/internal/translator"
 )
 
 const maxUploadSize = 50 << 20 // 50 MB
@@ -30,6 +36,12 @@ type BooksPreviewResponse struct {
 	TotalBooks int           `json:"totalBooks"`
 	Books      []BookPreview `json:"books"`
 }
+
+type ProcessRequest struct {
+	BookIDs        []string `json:"bookIds" binding:"required,min=1"`
+	TargetLanguage string   `json:"targetLanguage" binding:"required"`
+}
+
 type UploadHandler struct {
 	uploadDir string
 }
@@ -195,4 +207,169 @@ func (h *UploadHandler) PreviewBooks(c *gin.Context) {
 		TotalBooks: len(previews),
 		Books:      previews,
 	})
+}
+
+func (h *UploadHandler) StartProcess(c *gin.Context) {
+
+	ctx := c.Request.Context()
+
+	uploadID, err := uuid.Parse(c.Param("uploadId"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": "Invalid upload ID.",
+		})
+		return
+	}
+	var request ProcessRequest
+
+	if err := c.ShouldBindJSON(&request); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": "Invalid processing request.",
+		})
+		return
+	}
+
+	if err := validateTargetLanguage(request); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": err.Error(),
+		})
+		return
+	}
+
+	// Check uploaded database.
+	path := filepath.Join(h.uploadDir, uploadID.String()+".db")
+
+	if _, err := os.Stat(path); err != nil {
+		if os.IsNotExist(err) {
+			c.JSON(http.StatusNotFound, gin.H{
+				"error": "Uploaded database not found.",
+			})
+			return
+		}
+
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": "Could not access uploaded database.",
+		})
+		return
+	}
+
+	db, err := database.OpenSQLite(ctx, path, "ro")
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": "Could not open uploaded database.",
+		})
+		return
+	}
+	defer db.Close()
+
+	bookIDS, err := validateBookIDs(c.Request.Context(), db, request.BookIDs)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": err.Error(),
+		})
+		return
+	}
+
+	// Import selected occurrences.
+	entries, err := importer.ImportBooks(ctx, db, bookIDS)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": "Could not import selected vocabulary.",
+		})
+		return
+	}
+
+	if len(entries) == 0 {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": "No vocabulary occurrences found.",
+		})
+		return
+	}
+
+	// Open vocabulary cache database.
+	dbVocab, err := database.OpenSQLite(ctx, "vocabulary.db", "rwc")
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": "Could not open vocabulary cache.",
+		})
+		return
+	}
+	defer dbVocab.Close()
+
+	if err := storage.Migrate(ctx, dbVocab); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": "Could not initialize vocabulary cache.",
+		})
+		return
+	}
+
+	store := storage.NewSQLiteStore(dbVocab)
+	dict := dictionary.DwdsDictionary{}
+	trans := translator.NewGoogleTranslator()
+
+	processor := app.NewProcessor(store, dict, trans, request.TargetLanguage)
+
+	outputDir := filepath.Join("data", "exports")
+
+	if err := os.MkdirAll(outputDir, 0750); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": "Could not create export directory.",
+		})
+		return
+	}
+
+	outputPath := filepath.Join(
+		outputDir,
+		uploadID.String()+".tsv",
+	)
+
+	application := app.New(processor, outputPath)
+
+	report, err := application.Run(ctx, entries)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": "Vocabulary processing failed.",
+		})
+		return
+	}
+
+	report.Print()
+
+	c.JSON(http.StatusOK, gin.H{
+		"uploadId": uploadID.String(),
+		"report":   report,
+		"message":  "Vocabulary processed successfully.",
+	})
+
+}
+
+func validateBookIDs(ctx context.Context, db *sql.DB, bookIDs []string) ([]string, error) {
+	books, err := importer.ListBooks(ctx, db)
+	if err != nil {
+		return nil, err
+	}
+
+	availableIDs := make(map[string]bool, len(books))
+
+	for _, book := range books {
+		availableIDs[book.ID] = true
+	}
+
+	seenIDs := make(map[string]bool)
+
+	for _, bookID := range bookIDs {
+		if !availableIDs[bookID] {
+			return nil, fmt.Errorf("Book ID %q does not exist.", bookID)
+		}
+		seenIDs[bookID] = true
+	}
+	return slices.Collect(maps.Keys(seenIDs)), nil
+}
+
+func validateTargetLanguage(request ProcessRequest) error {
+	if request.TargetLanguage != "es" &&
+		request.TargetLanguage != "en" {
+		return fmt.Errorf("Unsupported target language: %s.", request.TargetLanguage)
+	}
+	return nil
 }

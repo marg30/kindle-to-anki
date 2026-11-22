@@ -10,7 +10,7 @@ func SetupRouter(handler *Handler, uploadHandler *UploadHandler) *gin.Engine {
 		api.GET("/health", handler.Health)
 		api.POST("/uploads", uploadHandler.Upload)
 		api.GET("/uploads/:uploadId/books", uploadHandler.PreviewBooks)
-		// api.POST("/jobs", handler.StartJob)
+		api.POST("/uploads/:uploadId/process", uploadHandler.StartProcess)
 		// api.GET("/jobs/:id", handler.GetJob)
 		// api.GET("/jobs/:id/events", handler.StreamJobEvents)
 		// api.GET("/jobs/:id/export", handler.DownloadExport)

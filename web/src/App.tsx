@@ -113,9 +113,25 @@ function App() {
     }
   }
 
-  function handleContinue(selectedBookIds: string[]) {
+  async function handleContinue(selectedBookIds: string[]) {
     // We'll connect this to the processing endpoint in the next step.
     console.log("Selected book IDs:", selectedBookIds);
+    const response = await fetch(`/api/uploads/${upload?.uploadId}/process`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        bookIds: selectedBookIds,
+        targetLanguage: "en",
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(await response.text() || "Cards creation failed.");
+    }
+
+    
   }
 
   const stats = [

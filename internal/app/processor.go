@@ -14,20 +14,23 @@ import (
 )
 
 type Processor struct {
-	store      storage.VocabularyStore
-	dictionary dictionary.Dictionary
-	translator translator.Translator
+	store          storage.VocabularyStore
+	dictionary     dictionary.Dictionary
+	translator     translator.Translator
+	targetLanguage string
 }
 
 func NewProcessor(
 	store storage.VocabularyStore,
 	dict dictionary.Dictionary,
 	trans translator.Translator,
+	targetLanguage string,
 ) *Processor {
 	return &Processor{
-		store:      store,
-		dictionary: dict,
-		translator: trans,
+		store:          store,
+		dictionary:     dict,
+		translator:     trans,
+		targetLanguage: targetLanguage,
 	}
 }
 
@@ -54,7 +57,7 @@ func (p *Processor) Process(
 
 	// 2. Translate the word.
 	translatedWord, cached, err := p.getOrTranslate(
-		ctx, entry.Vocabulary.Word, "de", "en",
+		ctx, entry.Vocabulary.Word, "de", p.targetLanguage,
 	)
 	recordTranslationStats(&stats, cached, err)
 	if err != nil {
@@ -70,7 +73,7 @@ func (p *Processor) Process(
 
 	if definition != nil {
 		translatedDefinition, cached, err = p.getOrTranslate(
-			ctx, definition.Meaning, "de", "en",
+			ctx, definition.Meaning, "de", p.targetLanguage,
 		)
 		recordTranslationStats(&stats, cached, err)
 
@@ -88,7 +91,7 @@ func (p *Processor) Process(
 
 	if entry.Context != "" {
 		translatedContext, cached, err = p.getOrTranslate(
-			ctx, entry.Context, "de", "en",
+			ctx, entry.Context, "de", p.targetLanguage,
 		)
 		recordTranslationStats(&stats, cached, err)
 
