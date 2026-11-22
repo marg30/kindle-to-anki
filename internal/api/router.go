@@ -8,12 +8,6 @@ func SetupRouter(handler *Handler) *gin.Engine {
 	api := router.Group("/api")
 	{
 		api.GET("/health", handler.Health)
-		// api.POST("/uploads", handler.UploadDatabase)
-
-		// api.POST("/jobs", handler.StartJob)
-		// api.GET("/jobs/:id", handler.GetJob)
-		// api.GET("/jobs/:id/events", handler.StreamJobEvents)
-		// api.GET("/jobs/:id/export", handler.DownloadExport)
 	}
 
 	return router

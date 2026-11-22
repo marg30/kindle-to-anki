@@ -1,11 +1,11 @@
 package api
 
 type Job struct {
-	ID       string
-	Status   string
-	Progress Progress
-	Report   Report
-	Error    string
+	ID     string
+	Status string
+	// Progress Progress
+	// Report   Report
+	Error string
 }
 
 type JobManager struct {
