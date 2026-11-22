@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import "./App.css";
-import { checkHealth, getBooksPreview } from "./services/api";
+import { checkHealth, getBooksPreview, processBooks } from "./services/api";
 import { BookSelection } from "./components/BookSelection";
 import type { BookPreview } from "./types/book";
+import type { ProcessingReport } from "./types/report"
 
 type UploadResponse = {
   uploadId: string;
@@ -14,14 +15,17 @@ function App() {
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [previewLoading, setPreviewLoading] = useState(false);
-
+  
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [previewError, setPreviewError] = useState("");
-
+  
   const [upload, setUpload] = useState<UploadResponse | null>(null);
   const [books, setBooks] = useState<BookPreview[]>([]);
   const [backendStatus, setBackendStatus] = useState("Checking...");
+  const [report, setReport] = useState<ProcessingReport | null>(null);
+  const [processing, setProcessing] = useState(false);
+  const [downloadUrl, setDownloadUrl] = useState<string | null>(null);   
 
   useEffect(() => {
     checkHealth()
@@ -37,6 +41,8 @@ function App() {
     setPreviewError("");
     setUpload(null);
     setBooks([]);
+    setReport(null);
+    setDownloadUrl(null);
 
     if (!selectedFile) {
       setFile(null);
@@ -69,6 +75,8 @@ function App() {
     setPreviewError("");
     setUpload(null);
     setBooks([]);
+    setReport(null);
+    setDownloadUrl(null);
 
     try {
       const formData = new FormData();
@@ -114,32 +122,62 @@ function App() {
   }
 
   async function handleContinue(selectedBookIds: string[]) {
-    // We'll connect this to the processing endpoint in the next step.
-    console.log("Selected book IDs:", selectedBookIds);
-    const response = await fetch(`/api/uploads/${upload?.uploadId}/process`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        bookIds: selectedBookIds,
-        targetLanguage: "en",
-      }),
-    });
+    if (!upload) return;
 
-    if (!response.ok) {
-      throw new Error(await response.text() || "Cards creation failed.");
+    setProcessing(true);
+    setError("");
+    setReport(null);
+    setDownloadUrl(null);
+
+    try {
+      const result = await processBooks(
+        upload.uploadId,
+        selectedBookIds,
+        "en"
+      );
+
+      setReport(result.report);
+      setDownloadUrl(result.downloadUrl);
+      setMessage("Vocabulary processed successfully.");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not process vocabulary."
+      );
+    } finally {
+      setProcessing(false);
     }
-
-    
   }
 
-  const stats = [
-    { label: "Occurrences", value: "—" },
-    { label: "Processed", value: "—" },
-    { label: "Cache hits", value: "—" },
-    { label: "Errors", value: "—" },
-  ];
+  const stats = report
+    ? [
+        { label: "Occurrences", value: report.occurrences },
+        { label: "Successful", value: report.successful },
+        {
+          label: "Dictionary misses",
+          value: report.dictionaryMisses,
+        },
+        { label: "Errors", value: report.errors },
+        {
+          label: "Definition cache hits",
+          value: report.definitionCacheHits,
+        },
+        {
+          label: "Definition API requests",
+          value: report.definitionAPIRequests,
+        },
+        {
+          label: "Translation cache hits",
+          value: report.translationCacheHits,
+        },
+        {
+          label: "Translation API requests",
+          value: report.translationAPIRequests,
+        },
+        { label: "Anki notes exported", value: report.notes },
+      ]
+    : [];
 
   return (
     <main className="container">
@@ -212,6 +250,7 @@ function App() {
               key={upload.uploadId}
               books={books}
               onContinue={handleContinue}
+              processing={processing}
             />
           )}
         </section>
@@ -219,17 +258,42 @@ function App() {
 
       <section className="panel">
         <h2>Processing overview</h2>
-        <div className="stats-grid">
-          {stats.map((stat) => (
-            <article className="stat-card" key={stat.label}>
-              <span className="muted">{stat.label}</span>
-              <strong>{stat.value}</strong>
-            </article>
-          ))}
-        </div>
-        <p className="muted">
-          Statistics will appear here when a processing job starts.
-        </p>
+
+        {!report && !processing && (
+          <p className="muted">
+            Processing statistics will appear here after you process your
+            vocabulary.
+          </p>
+        )}
+
+        {processing && (
+          <p className="muted">Processing your vocabulary. Please wait...</p>
+        )}
+
+        {report && (
+          <>
+            <div className="stats-grid">
+              {stats.map((stat) => (
+                <article className="stat-card" key={stat.label}>
+                  <span className="muted">{stat.label}</span>
+                  <strong>{stat.value}</strong>
+                </article>
+              ))}
+            </div>
+
+            {downloadUrl && (
+              <div className="form-actions">
+                <a
+                  className="download-button"
+                  href={downloadUrl}
+                  download
+                >
+                  ↓ Download Anki file
+                </a>
+              </div>
+            )}
+          </>
+        )}
       </section>
 
       <section className="panel">

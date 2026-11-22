@@ -213,3 +213,21 @@ button:disabled {
   background: transparent;
   border: 1px solid var(--border-color, #ddd);
 }
+
+.download-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border-radius: 10px;
+  background-color: #236b4b;
+  color: white;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.2s ease;
+}
+
+.download-button:hover {
+  background-color: #19553a;
+}

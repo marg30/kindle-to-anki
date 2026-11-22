@@ -3,15 +3,15 @@ package app
 import "fmt"
 
 type Report struct {
-	Occurrences            int
-	Successful             int
-	DictionaryMisses       int
-	Errors                 int
-	DefinitionCacheHits    int
-	DefinitionAPIRequests  int
-	TranslationCacheHits   int
-	TranslationAPIRequests int
-	Notes                  int
+	Occurrences            int `json:"occurrences"`
+	Successful             int `json:"successful"`
+	DictionaryMisses       int `json:"dictionaryMisses"`
+	Errors                 int `json:"errors"`
+	DefinitionCacheHits    int `json:"definitionCacheHits"`
+	DefinitionAPIRequests  int `json:"definitionAPIRequests"`
+	TranslationCacheHits   int `json:"translationCacheHits"`
+	TranslationAPIRequests int `json:"translationAPIRequests"`
+	Notes                  int `json:"notes"`
 }
 
 func (r *Report) Print() {

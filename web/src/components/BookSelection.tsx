@@ -4,11 +4,13 @@ import type { BookPreview } from "../types/book";
 interface BookSelectionProps {
   books: BookPreview[];
   onContinue: (selectedBookIds: string[]) => void;
+  processing: boolean
 }
 
 export function BookSelection({
   books,
   onContinue,
+  processing
 }: BookSelectionProps) {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
@@ -81,10 +83,10 @@ export function BookSelection({
 
         <button
           type="button"
-          disabled={selectedIds.length === 0}
+          disabled={selectedIds.length === 0 || processing}
           onClick={() => onContinue(selectedIds)}
         >
-          Continue
+          {processing ? "Processing..." : "Continue"}
         </button>
       </div>
     </div>

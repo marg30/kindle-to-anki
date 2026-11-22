@@ -44,11 +44,13 @@ type ProcessRequest struct {
 
 type UploadHandler struct {
 	uploadDir string
+	exportDir string
 }
 
 func NewUploadHandler(uploadDir string) *UploadHandler {
 	return &UploadHandler{
 		uploadDir: uploadDir,
+		exportDir: filepath.Join(filepath.Dir(uploadDir), "exports"),
 	}
 }
 
@@ -274,7 +276,7 @@ func (h *UploadHandler) StartProcess(c *gin.Context) {
 	entries, err := importer.ImportBooks(ctx, db, bookIDS)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
-			"error": "Could not import selected vocabulary.",
+			"error": "Could not import selected books.",
 		})
 		return
 	}
@@ -285,6 +287,8 @@ func (h *UploadHandler) StartProcess(c *gin.Context) {
 		})
 		return
 	}
+
+	jobID := uuid.New()
 
 	// Open vocabulary cache database.
 	dbVocab, err := database.OpenSQLite(ctx, "vocabulary.db", "rwc")
@@ -309,9 +313,7 @@ func (h *UploadHandler) StartProcess(c *gin.Context) {
 
 	processor := app.NewProcessor(store, dict, trans, request.TargetLanguage)
 
-	outputDir := filepath.Join("data", "exports")
-
-	if err := os.MkdirAll(outputDir, 0750); err != nil {
+	if err := os.MkdirAll(h.exportDir, 0750); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"error": "Could not create export directory.",
 		})
@@ -319,8 +321,8 @@ func (h *UploadHandler) StartProcess(c *gin.Context) {
 	}
 
 	outputPath := filepath.Join(
-		outputDir,
-		uploadID.String()+".tsv",
+		h.exportDir,
+		jobID.String()+".tsv",
 	)
 
 	application := app.New(processor, outputPath)
@@ -336,11 +338,41 @@ func (h *UploadHandler) StartProcess(c *gin.Context) {
 	report.Print()
 
 	c.JSON(http.StatusOK, gin.H{
-		"uploadId": uploadID.String(),
-		"report":   report,
-		"message":  "Vocabulary processed successfully.",
+		"message":     "Vocabulary processed successfully.",
+		"jobId":       jobID.String(),
+		"report":      report,
+		"downloadUrl": "/api/exports/" + jobID.String() + "/download",
 	})
 
+}
+
+func (h *UploadHandler) DownloadExport(c *gin.Context) {
+	jobID, err := uuid.Parse(c.Param("jobId"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": "Invalid job ID.",
+		})
+		return
+	}
+
+	filename := jobID.String() + ".tsv"
+	path := filepath.Join(h.exportDir, filename)
+
+	if _, err := os.Stat(path); err != nil {
+		if os.IsNotExist(err) {
+			c.JSON(http.StatusNotFound, gin.H{
+				"error": "Export file not found.",
+			})
+			return
+		}
+
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": "Could not access export file.",
+		})
+		return
+	}
+
+	c.FileAttachment(path, "kindle-to-anki.tsv")
 }
 
 func validateBookIDs(ctx context.Context, db *sql.DB, bookIDs []string) ([]string, error) {

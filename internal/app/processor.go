@@ -71,7 +71,7 @@ func (p *Processor) Process(
 	// 3. Translate the definition if available.
 	translatedDefinition := ""
 
-	if definition != nil {
+	if definition != nil && definition.Meaning != "" {
 		translatedDefinition, cached, err = p.getOrTranslate(
 			ctx, definition.Meaning, "de", p.targetLanguage,
 		)
