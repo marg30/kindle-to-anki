@@ -2,12 +2,18 @@ package api
 
 import "github.com/gin-gonic/gin"
 
-func SetupRouter(handler *Handler) *gin.Engine {
+func SetupRouter(handler *Handler, uploadHandler *UploadHandler) *gin.Engine {
 	router := gin.Default()
 
 	api := router.Group("/api")
 	{
 		api.GET("/health", handler.Health)
+		api.POST("/uploads", uploadHandler.Upload)
+
+		// api.POST("/jobs", handler.StartJob)
+		// api.GET("/jobs/:id", handler.GetJob)
+		// api.GET("/jobs/:id/events", handler.StreamJobEvents)
+		// api.GET("/jobs/:id/export", handler.DownloadExport)
 	}
 
 	return router

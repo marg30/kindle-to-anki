@@ -11,7 +11,9 @@ func main() {
 	gin.SetMode(gin.ReleaseMode)
 
 	handler := api.NewHandler()
-	router := api.SetupRouter(handler)
+	uploadHandler := api.NewUploadHandler("data/uploads")
+
+	router := api.SetupRouter(handler, uploadHandler)
 
 	log.Println("Server listening on http://localhost:8080")
 
