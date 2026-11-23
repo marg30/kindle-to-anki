@@ -65,27 +65,41 @@ func (a *App) Run(
 	ctx context.Context,
 	entries []importer.WordOccurrence,
 ) (Report, []EntryResult, error) {
-	var report Report
-	report.Occurrences = len(entries)
+	report := Report{
+		Occurrences: len(entries),
+	}
 
 	if len(entries) == 0 {
-		if err := exporter.ExportTSV(
-			[]exporter.AnkiNote{},
-			a.outputPath,
-		); err != nil {
+		if err := a.exportNotes(nil); err != nil {
 			return report, []EntryResult{}, err
 		}
 
 		return report, []EntryResult{}, nil
 	}
 
-	workers := a.workers
-	if workers <= 0 {
-		workers = 1
+	results := a.processEntries(ctx, entries)
+
+	report, entryResults, notes := collectResults(
+		len(entries),
+		results,
+	)
+
+	if err := ctx.Err(); err != nil {
+		return report, entryResults, err
 	}
-	if workers > len(entries) {
-		workers = len(entries)
+
+	if err := a.exportNotes(notes); err != nil {
+		return report, entryResults, err
 	}
+
+	return report, entryResults, nil
+}
+
+func (a *App) processEntries(
+	ctx context.Context,
+	entries []importer.WordOccurrence,
+) []result {
+	workers := a.workerCount(len(entries))
 
 	jobs := make(chan job)
 	results := make(chan result, len(entries))
@@ -100,10 +114,7 @@ func (a *App) Run(
 			defer wg.Done()
 
 			for j := range jobs {
-				note, stats, err := a.processor.Process(
-					ctx,
-					j.entry,
-				)
+				note, stats, err := a.processor.Process(ctx, j.entry)
 
 				results <- result{
 					index: j.index,
@@ -116,40 +127,66 @@ func (a *App) Run(
 		}()
 	}
 
-	// Send jobs to workers.
+	// Send jobs.
 	go func() {
 		defer close(jobs)
 
 		for i, entry := range entries {
 			select {
-			case jobs <- job{
-				index: i,
-				entry: entry,
-			}:
+			case jobs <- job{index: i, entry: entry}:
 			case <-ctx.Done():
 				return
 			}
 		}
 	}()
 
-	// Close results after all workers finish.
+	// Close results once all workers finish.
 	go func() {
 		wg.Wait()
 		close(results)
 	}()
 
-	// Keep notes in their original input order.
-	notes := make([]exporter.AnkiNote, len(entries))
-	successful := make([]bool, len(entries))
-	entryResults := make([]EntryResult, len(entries))
+	// Collect results.
+	processedResults := make([]result, 0, len(entries))
 
-	processed := 0
-
-	// Collect results in the main goroutine.
 	for res := range results {
-		processed++
+		processedResults = append(processedResults, res)
+	}
 
+	return processedResults
+}
+
+func (a *App) workerCount(entryCount int) int {
+	workers := a.workers
+
+	if workers <= 0 {
+		workers = 1
+	}
+
+	if workers > entryCount {
+		workers = entryCount
+	}
+
+	return workers
+}
+
+func collectResults(
+	entryCount int,
+	results []result,
+) (Report, []EntryResult, []exporter.AnkiNote) {
+	report := Report{
+		Occurrences: entryCount,
+	}
+
+	entryResults := make([]EntryResult, entryCount)
+
+	// Keep notes in their original input order.
+	notesByIndex := make([]exporter.AnkiNote, entryCount)
+	successful := make([]bool, entryCount)
+
+	for i, res := range results {
 		report.addProcessStats(res.stats)
+
 		entryResults[res.index] = buildEntryResult(res)
 
 		if res.err != nil {
@@ -160,62 +197,54 @@ func (a *App) Run(
 				res.entry.Vocabulary.Word,
 				res.err,
 			)
+
 			continue
 		}
 
 		report.Successful++
-		notes[res.index] = res.note
+		notesByIndex[res.index] = res.note
 		successful[res.index] = true
 
 		log.Printf(
 			"Processed %d/%d: %s",
-			processed,
-			len(entries),
+			i+1,
+			entryCount,
 			res.entry.Vocabulary.Word,
 		)
 	}
 
-	// Remove failed entries while preserving input order.
-	exportedNotes := make(
-		[]exporter.AnkiNote,
-		0,
-		report.Successful,
-	)
+	notes := make([]exporter.AnkiNote, 0, report.Successful)
 
-	for i, note := range notes {
+	for i, note := range notesByIndex {
 		if successful[i] {
-			exportedNotes = append(exportedNotes, note)
+			notes = append(notes, note)
 		}
 	}
 
-	report.Notes = len(exportedNotes)
+	report.Notes = len(notes)
 
-	if err := exporter.ExportTSV(
-		exportedNotes,
-		a.outputPath,
-	); err != nil {
-		return report, entryResults, err
-	}
+	return report, entryResults, notes
+}
 
-	if err := ctx.Err(); err != nil {
-		return report, entryResults, err
-	}
-
-	return report, entryResults, nil
+func (a *App) exportNotes(notes []exporter.AnkiNote) error {
+	return exporter.ExportTSV(notes, a.outputPath)
 }
 
 func buildEntryResult(res result) EntryResult {
+	entry := res.entry
+	stats := res.stats
+
 	entryResult := EntryResult{
-		OriginalWord:  res.entry.Vocabulary.Word,
-		KindleLemma:   res.entry.Vocabulary.Stem,
-		ResolvedLemma: res.stats.ResolvedLemma,
-		BookTitle:     res.entry.Book.Title,
+		OriginalWord:  entry.Vocabulary.Word,
+		KindleLemma:   entry.Vocabulary.Stem,
+		ResolvedLemma: stats.ResolvedLemma,
+		BookTitle:     entry.Book.Title,
 
-		DictionaryFound:  res.stats.DictionaryFound,
-		DictionaryMethod: res.stats.DictionaryMethod,
+		DictionaryFound:  stats.DictionaryFound,
+		DictionaryMethod: stats.DictionaryMethod,
 
-		TranslationCacheHits:   res.stats.TranslationCacheHits,
-		TranslationAPIRequests: res.stats.TranslationAPIRequests,
+		TranslationCacheHits:   stats.TranslationCacheHits,
+		TranslationAPIRequests: stats.TranslationAPIRequests,
 
 		Successful: res.err == nil,
 	}
