@@ -327,7 +327,7 @@ func (h *UploadHandler) StartProcess(c *gin.Context) {
 
 	application := app.New(processor, outputPath)
 
-	report, err := application.Run(ctx, entries)
+	report, entryResults, err := application.Run(ctx, entries)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
 			"error": "Vocabulary processing failed.",
@@ -341,6 +341,7 @@ func (h *UploadHandler) StartProcess(c *gin.Context) {
 		"message":     "Vocabulary processed successfully.",
 		"jobId":       jobID.String(),
 		"report":      report,
+		"results":     entryResults,
 		"downloadUrl": "/api/exports/" + jobID.String() + "/download",
 	})
 

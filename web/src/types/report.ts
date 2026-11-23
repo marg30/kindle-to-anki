@@ -10,9 +10,23 @@ export interface ProcessingReport {
   notes: number;
 }
 
+export interface EntryResult {
+  originalWord: string;
+  kindleLemma: string;
+  resolvedLemma: string;
+  bookTitle: string;
+  dictionaryFound: boolean;
+  dictionaryMethod: string;
+  translationCacheHits: number;
+  translationAPIRequests: number;
+  successful: boolean;
+  error?: string;
+}
+
 export interface ProcessResponse {
   message: string;
   jobId: string;
-  downloadUrl: string;
   report: ProcessingReport;
+  results: EntryResult[];
+  downloadUrl: string;
 }

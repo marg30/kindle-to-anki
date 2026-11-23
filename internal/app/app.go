@@ -38,17 +38,34 @@ type job struct {
 }
 
 type result struct {
-	index int
-	entry importer.WordOccurrence
-	note  exporter.AnkiNote
-	stats ProcessStats
-	err   error
+	index       int
+	entry       importer.WordOccurrence
+	note        exporter.AnkiNote
+	stats       ProcessStats
+	entryResult EntryResult
+	err         error
+}
+
+type EntryResult struct {
+	OriginalWord  string `json:"originalWord"`
+	KindleLemma   string `json:"kindleLemma"`
+	ResolvedLemma string `json:"resolvedLemma"`
+	BookTitle     string `json:"bookTitle"`
+
+	DictionaryFound  bool   `json:"dictionaryFound"`
+	DictionaryMethod string `json:"dictionaryMethod"`
+
+	TranslationCacheHits   int `json:"translationCacheHits"`
+	TranslationAPIRequests int `json:"translationAPIRequests"`
+
+	Successful bool   `json:"successful"`
+	Error      string `json:"error,omitempty"`
 }
 
 func (a *App) Run(
 	ctx context.Context,
 	entries []importer.WordOccurrence,
-) (Report, error) {
+) (Report, []EntryResult, error) {
 	var report Report
 	report.Occurrences = len(entries)
 
@@ -57,10 +74,10 @@ func (a *App) Run(
 			[]exporter.AnkiNote{},
 			a.outputPath,
 		); err != nil {
-			return report, err
+			return report, nil, err
 		}
 
-		return report, nil
+		return report, nil, nil
 	}
 
 	workers := a.workers
@@ -125,6 +142,7 @@ func (a *App) Run(
 	// Keep notes in their original input order.
 	notes := make([]exporter.AnkiNote, len(entries))
 	successful := make([]bool, len(entries))
+	entryResults := make([]EntryResult, len(entries))
 
 	processed := 0
 
@@ -133,6 +151,7 @@ func (a *App) Run(
 		processed++
 
 		report.addProcessStats(res.stats)
+		BuildEntryResult(entryResults, res)
 
 		if res.err != nil {
 			report.Errors++
@@ -175,12 +194,35 @@ func (a *App) Run(
 		exportedNotes,
 		a.outputPath,
 	); err != nil {
-		return report, err
+		return report, entryResults, err
 	}
 
 	if err := ctx.Err(); err != nil {
-		return report, err
+		return report, entryResults, err
 	}
 
-	return report, nil
+	return report, entryResults, nil
+}
+
+func BuildEntryResult(entryResults []EntryResult, res result) {
+	entryResult := EntryResult{
+		OriginalWord:  res.entry.Vocabulary.Word,
+		KindleLemma:   res.entry.Vocabulary.Stem,
+		ResolvedLemma: res.stats.ResolvedLemma,
+		BookTitle:     res.entry.Book.Title,
+
+		DictionaryFound:  !res.stats.DictionaryMiss,
+		DictionaryMethod: res.stats.DictionaryMethod,
+
+		TranslationCacheHits:   res.stats.TranslationCacheHits,
+		TranslationAPIRequests: res.stats.TranslationAPIRequests,
+
+		Successful: res.err == nil,
+	}
+
+	if res.err != nil {
+		entryResult.Error = res.err.Error()
+	}
+
+	entryResults[res.index] = entryResult
 }

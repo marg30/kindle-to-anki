@@ -59,4 +59,7 @@ type ProcessStats struct {
 
 	TranslationCacheHits   int
 	TranslationAPIRequests int
+
+	ResolvedLemma    string
+	DictionaryMethod string
 }

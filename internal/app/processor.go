@@ -43,7 +43,7 @@ func (p *Processor) Process(
 	// 1. Retrieve the definition.
 	definition, definitionStats, err := p.processVocabulary(
 		ctx,
-		entry.Vocabulary.Word,
+		entry.Vocabulary,
 	)
 	stats = definitionStats
 
@@ -159,24 +159,44 @@ func buildAnkiNote(
 
 func (p *Processor) processVocabulary(
 	ctx context.Context,
-	word string,
+	vocab importer.VocabularyEntry,
 ) (*dictionary.Definition, ProcessStats, error) {
 	var stats ProcessStats
 
 	// Check local cache.
-	storedDefinition, err := p.store.GetDefinition(ctx, word)
+	storedDefinition, err := p.store.GetDefinition(ctx, vocab.Word)
 
 	if err != nil && !errors.Is(err, storage.ErrNotFound) {
 		return nil, stats, fmt.Errorf(
 			"retrieve cached definition for %q: %w",
-			word,
+			vocab.Word,
 			err,
 		)
 	}
 
 	if err == nil {
 		stats.DefinitionCacheHit = true
-		log.Printf("Definition for %q found in local store.", word)
+		stats.ResolvedLemma = vocab.Word
+		log.Printf("Definition for %q found in local store.", vocab.Word)
+
+		return storedDefinition, stats, nil
+	}
+
+	// Check lemma in local cache
+	storedDefinition, err = p.store.GetDefinition(ctx, vocab.Stem)
+
+	if err != nil && !errors.Is(err, storage.ErrNotFound) {
+		return nil, stats, fmt.Errorf(
+			"retrieve cached definition for %q: %w",
+			vocab.Stem,
+			err,
+		)
+	}
+
+	if err == nil {
+		stats.DefinitionCacheHit = true
+		stats.ResolvedLemma = vocab.Stem
+		log.Printf("Definition for %q found in local store.", vocab.Stem)
 
 		return storedDefinition, stats, nil
 	}
@@ -184,28 +204,60 @@ func (p *Processor) processVocabulary(
 	// Query DWDS.
 	stats.DefinitionAPIRequest = true
 
-	definition, err := p.dictionary.Lookup(ctx, word)
+	definition, err := p.dictionary.Lookup(ctx, vocab.Word)
 
 	if err != nil {
 		if errors.Is(err, dictionary.ErrNotFound) {
 			stats.DictionaryMiss = true
-			log.Printf("%s: No definition found.", word)
+			log.Printf("%s: No definition found.", vocab.Word)
 
-			return nil, stats, nil
+			// Search with lemma
+			definition, err = p.dictionary.Lookup(ctx, vocab.Stem)
+			if err != nil {
+				if errors.Is(err, dictionary.ErrNotFound) {
+					stats.DictionaryMiss = true
+					log.Printf("%s: No definition found.", vocab.Word)
+
+					return nil, stats, nil
+				}
+
+				return nil, stats, fmt.Errorf(
+					"look up definition for %q: %w",
+					vocab.Stem,
+					err,
+				)
+			}
+
+			stats.DictionaryMethod = "DWDS"
+			stats.ResolvedLemma = vocab.Stem
+
+			// Save definition.
+			if err := p.store.SaveDefinition(ctx, vocab.Word, *definition); err != nil {
+				return nil, stats, fmt.Errorf(
+					"save definition for %q: %w",
+					vocab.Word,
+					err,
+				)
+			}
+
+			return definition, stats, nil
 		}
 
 		return nil, stats, fmt.Errorf(
 			"look up definition for %q: %w",
-			word,
+			vocab.Word,
 			err,
 		)
 	}
 
+	stats.DictionaryMethod = "DWDS"
+	stats.ResolvedLemma = vocab.Word
+
 	// Save definition.
-	if err := p.store.SaveDefinition(ctx, word, *definition); err != nil {
+	if err := p.store.SaveDefinition(ctx, vocab.Word, *definition); err != nil {
 		return nil, stats, fmt.Errorf(
 			"save definition for %q: %w",
-			word,
+			vocab.Word,
 			err,
 		)
 	}

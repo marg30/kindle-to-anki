@@ -69,8 +69,9 @@ func TestProcessVocabularyUsesCachedDefinition(t *testing.T) {
 	dict := &fakeDictionary{}
 	trans := &fakeTranslator{}
 	processor := NewProcessor(store, dict, trans, "en")
+	entry := importer.VocabularyEntry{Word: "Hauses", Stem: "Haus"}
 
-	got, _, err := processor.processVocabulary(context.Background(), "Haus")
+	got, _, err := processor.processVocabulary(context.Background(), entry)
 	if err != nil {
 		t.Fatalf("processVocabulary() error = %v", err)
 	}
@@ -88,8 +89,9 @@ func TestProcessVocabularyLooksUpAndCachesDefinition(t *testing.T) {
 	dict := &fakeDictionary{definition: want}
 	trans := &fakeTranslator{}
 	processor := NewProcessor(store, dict, trans, "en")
+	entry := importer.VocabularyEntry{Word: "Hauses", Stem: "Haus"}
 
-	got, _, err := processor.processVocabulary(context.Background(), "Haus")
+	got, _, err := processor.processVocabulary(context.Background(), entry)
 	if err != nil {
 		t.Fatalf("processVocabulary() error = %v", err)
 	}
@@ -109,8 +111,9 @@ func TestProcessVocabularyReturnsDictionaryNotFound(t *testing.T) {
 	dict := &fakeDictionary{err: dictionary.ErrNotFound}
 	trans := &fakeTranslator{}
 	processor := NewProcessor(store, dict, trans, "en")
+	entry := importer.VocabularyEntry{Word: "unbekanntes", Stem: "unbekannt"}
 
-	got, _, err := processor.processVocabulary(context.Background(), "unbekannt")
+	got, _, err := processor.processVocabulary(context.Background(), entry)
 	if err != nil {
 		t.Fatalf("processVocabulary() error = %v, want nil for missing dictionary entry", err)
 	}
@@ -125,7 +128,9 @@ func TestProcessVocabularyPropagatesStorageError(t *testing.T) {
 	dict := &fakeDictionary{}
 	trans := &fakeTranslator{}
 	processor := NewProcessor(store, dict, trans, "en")
-	got, _, err := processor.processVocabulary(context.Background(), "Haus")
+	entry := importer.VocabularyEntry{Word: "Hauses", Stem: "Haus"}
+
+	got, _, err := processor.processVocabulary(context.Background(), entry)
 	if !errors.Is(err, storageErr) {
 		t.Fatalf("error = %v, want wrapped storage error", err)
 	}

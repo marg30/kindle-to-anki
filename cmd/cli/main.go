@@ -62,7 +62,7 @@ func main() {
 	processor := app.NewProcessor(store, dict, trans, "en")
 	application := app.New(processor, *outputPath)
 
-	if report, err := application.Run(ctx, entries); err != nil {
+	if report, _, err := application.Run(ctx, entries); err != nil {
 		log.Fatal(err)
 	} else {
 		report.Print()

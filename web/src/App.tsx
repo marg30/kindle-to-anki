@@ -2,8 +2,10 @@ import { useEffect, useState } from "react";
 import "./App.css";
 import { checkHealth, getBooksPreview, processBooks } from "./services/api";
 import { BookSelection } from "./components/BookSelection";
+import { ProcessingSummary } from "./components/ProcessingSummary";
+import { EntryResultsTable } from "./components/EntryResultsTable";
 import type { BookPreview } from "./types/book";
-import type { ProcessingReport } from "./types/report"
+import type { ProcessingReport, ProcessResponse } from "./types/report";
 
 type UploadResponse = {
   uploadId: string;
@@ -24,6 +26,7 @@ function App() {
   const [books, setBooks] = useState<BookPreview[]>([]);
   const [backendStatus, setBackendStatus] = useState("Checking...");
   const [report, setReport] = useState<ProcessingReport | null>(null);
+  const [processingResult, setProcessingResult] = useState<ProcessResponse | null>(null);
   const [processing, setProcessing] = useState(false);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);   
 
@@ -139,6 +142,7 @@ function App() {
       setReport(result.report);
       setDownloadUrl(result.downloadUrl);
       setMessage("Vocabulary processed successfully.");
+      setProcessingResult(result);
     } catch (err) {
       setError(
         err instanceof Error
@@ -295,6 +299,65 @@ function App() {
           </>
         )}
       </section>
+
+      {processingResult && (
+      <section className="mt-8 space-y-6">
+        <div>
+          <h2 className="text-2xl font-semibold text-gray-900">
+            Processing complete
+          </h2>
+          <p className="mt-1 text-sm text-gray-500">
+            Your Kindle vocabulary has been processed.
+          </p>
+        </div>
+
+        <ProcessingSummary report={processingResult.report} />
+
+        <div>
+          <h3 className="mb-3 text-lg font-semibold text-gray-900">
+            API usage
+          </h3>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="rounded-xl border bg-white p-4">
+              <p className="font-medium">Dictionary</p>
+              <p className="mt-2 text-sm text-gray-600">
+                {processingResult.report.definitionCacheHits} cache hits
+              </p>
+              <p className="text-sm text-gray-600">
+                {processingResult.report.definitionAPIRequests} API requests
+              </p>
+            </div>
+
+            <div className="rounded-xl border bg-white p-4">
+              <p className="font-medium">Translations</p>
+              <p className="mt-2 text-sm text-gray-600">
+                {processingResult.report.translationCacheHits} cache hits
+              </p>
+              <p className="text-sm text-gray-600">
+                {processingResult.report.translationAPIRequests} API requests
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <h3 className="mb-3 text-lg font-semibold text-gray-900">
+            Vocabulary details
+          </h3>
+
+          <EntryResultsTable results={processingResult.results} />
+        </div>
+
+        <a
+          href={`${processingResult.downloadUrl}`}
+          className="inline-flex items-center rounded-lg bg-green-700 px-5 py-3
+                    font-medium text-white shadow-sm transition hover:bg-green-800"
+        >
+          Download Anki file
+        </a>
+      </section>
+    )}
 
       <section className="panel">
         <h2>Recent activity</h2>
