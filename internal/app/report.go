@@ -40,9 +40,7 @@ func (r *Report) addProcessStats(s ProcessStats) {
 		r.DefinitionCacheHits++
 	}
 
-	if s.DefinitionAPIRequest {
-		r.DefinitionAPIRequests++
-	}
+	r.DefinitionAPIRequests += s.DefinitionAPIRequests
 
 	if s.DictionaryMiss {
 		r.DictionaryMisses++
@@ -53,13 +51,14 @@ func (r *Report) addProcessStats(s ProcessStats) {
 }
 
 type ProcessStats struct {
-	DefinitionCacheHit   bool
-	DefinitionAPIRequest bool
-	DictionaryMiss       bool
+	DefinitionCacheHit    bool
+	DefinitionAPIRequests int
+
+	DictionaryFound  bool
+	DictionaryMiss   bool
+	DictionaryMethod string
+	ResolvedLemma    string
 
 	TranslationCacheHits   int
 	TranslationAPIRequests int
-
-	ResolvedLemma    string
-	DictionaryMethod string
 }

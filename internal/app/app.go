@@ -38,12 +38,11 @@ type job struct {
 }
 
 type result struct {
-	index       int
-	entry       importer.WordOccurrence
-	note        exporter.AnkiNote
-	stats       ProcessStats
-	entryResult EntryResult
-	err         error
+	index int
+	entry importer.WordOccurrence
+	note  exporter.AnkiNote
+	stats ProcessStats
+	err   error
 }
 
 type EntryResult struct {
@@ -74,10 +73,10 @@ func (a *App) Run(
 			[]exporter.AnkiNote{},
 			a.outputPath,
 		); err != nil {
-			return report, nil, err
+			return report, []EntryResult{}, err
 		}
 
-		return report, nil, nil
+		return report, []EntryResult{}, nil
 	}
 
 	workers := a.workers
@@ -151,7 +150,7 @@ func (a *App) Run(
 		processed++
 
 		report.addProcessStats(res.stats)
-		BuildEntryResult(entryResults, res)
+		entryResults[res.index] = buildEntryResult(res)
 
 		if res.err != nil {
 			report.Errors++
@@ -161,11 +160,12 @@ func (a *App) Run(
 				res.entry.Vocabulary.Word,
 				res.err,
 			)
-		} else {
-			report.Successful++
-			notes[res.index] = res.note
-			successful[res.index] = true
+			continue
 		}
+
+		report.Successful++
+		notes[res.index] = res.note
+		successful[res.index] = true
 
 		log.Printf(
 			"Processed %d/%d: %s",
@@ -204,14 +204,14 @@ func (a *App) Run(
 	return report, entryResults, nil
 }
 
-func BuildEntryResult(entryResults []EntryResult, res result) {
+func buildEntryResult(res result) EntryResult {
 	entryResult := EntryResult{
 		OriginalWord:  res.entry.Vocabulary.Word,
 		KindleLemma:   res.entry.Vocabulary.Stem,
 		ResolvedLemma: res.stats.ResolvedLemma,
 		BookTitle:     res.entry.Book.Title,
 
-		DictionaryFound:  !res.stats.DictionaryMiss,
+		DictionaryFound:  res.stats.DictionaryFound,
 		DictionaryMethod: res.stats.DictionaryMethod,
 
 		TranslationCacheHits:   res.stats.TranslationCacheHits,
@@ -224,5 +224,5 @@ func BuildEntryResult(entryResults []EntryResult, res result) {
 		entryResult.Error = res.err.Error()
 	}
 
-	entryResults[res.index] = entryResult
+	return entryResult
 }

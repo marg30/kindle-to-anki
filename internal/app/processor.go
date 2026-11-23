@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 
 	"github.com/marg30/kindle-to-anki/internal/dictionary"
 	"github.com/marg30/kindle-to-anki/internal/exporter"
@@ -69,39 +68,33 @@ func (p *Processor) Process(
 	}
 
 	// 3. Translate the definition if available.
-	translatedDefinition := ""
+	translatedDefinition, err := p.translateOptional(
+		ctx,
+		definitionMeaning(definition),
+		&stats,
+	)
 
-	if definition != nil && definition.Meaning != "" {
-		translatedDefinition, cached, err = p.getOrTranslate(
-			ctx, definition.Meaning, "de", p.targetLanguage,
+	if err != nil {
+		return exporter.AnkiNote{}, stats, fmt.Errorf(
+			"translate definition for %q: %w",
+			entry.Vocabulary.Word,
+			err,
 		)
-		recordTranslationStats(&stats, cached, err)
-
-		if err != nil {
-			return exporter.AnkiNote{}, stats, fmt.Errorf(
-				"translate definition for %q: %w",
-				entry.Vocabulary.Word,
-				err,
-			)
-		}
 	}
 
 	// 4. Translate the Kindle context.
-	translatedContext := ""
+	translatedContext, err := p.translateOptional(
+		ctx,
+		entry.Context,
+		&stats,
+	)
 
-	if entry.Context != "" {
-		translatedContext, cached, err = p.getOrTranslate(
-			ctx, entry.Context, "de", p.targetLanguage,
+	if err != nil {
+		return exporter.AnkiNote{}, stats, fmt.Errorf(
+			"translate context for %q: %w",
+			entry.Vocabulary.Word,
+			err,
 		)
-		recordTranslationStats(&stats, cached, err)
-
-		if err != nil {
-			return exporter.AnkiNote{}, stats, fmt.Errorf(
-				"translate context for %q: %w",
-				entry.Vocabulary.Word,
-				err,
-			)
-		}
 	}
 
 	// 5. Build the Anki note.
@@ -163,10 +156,19 @@ func (p *Processor) processVocabulary(
 ) (*dictionary.Definition, ProcessStats, error) {
 	var stats ProcessStats
 
-	// Check local cache.
-	storedDefinition, err := p.store.GetDefinition(ctx, vocab.Word)
+	// 1. Check cache using original word.
+	definition, err := p.store.GetDefinition(ctx, vocab.Word)
 
-	if err != nil && !errors.Is(err, storage.ErrNotFound) {
+	if err == nil {
+		stats.DefinitionCacheHit = true
+		stats.DictionaryFound = true
+		stats.DictionaryMethod = "cache_word"
+		stats.ResolvedLemma = vocab.Word
+
+		return definition, stats, nil
+	}
+
+	if !errors.Is(err, storage.ErrNotFound) {
 		return nil, stats, fmt.Errorf(
 			"retrieve cached definition for %q: %w",
 			vocab.Word,
@@ -174,75 +176,43 @@ func (p *Processor) processVocabulary(
 		)
 	}
 
-	if err == nil {
-		stats.DefinitionCacheHit = true
-		stats.ResolvedLemma = vocab.Word
-		log.Printf("Definition for %q found in local store.", vocab.Word)
+	// 2. Check cache using Kindle stem.
+	if vocab.Stem != "" && vocab.Stem != vocab.Word {
+		definition, err = p.store.GetDefinition(ctx, vocab.Stem)
 
-		return storedDefinition, stats, nil
-	}
-
-	// Check lemma in local cache
-	storedDefinition, err = p.store.GetDefinition(ctx, vocab.Stem)
-
-	if err != nil && !errors.Is(err, storage.ErrNotFound) {
-		return nil, stats, fmt.Errorf(
-			"retrieve cached definition for %q: %w",
-			vocab.Stem,
-			err,
-		)
-	}
-
-	if err == nil {
-		stats.DefinitionCacheHit = true
-		stats.ResolvedLemma = vocab.Stem
-		log.Printf("Definition for %q found in local store.", vocab.Stem)
-
-		return storedDefinition, stats, nil
-	}
-
-	// Query DWDS.
-	stats.DefinitionAPIRequest = true
-
-	definition, err := p.dictionary.Lookup(ctx, vocab.Word)
-
-	if err != nil {
-		if errors.Is(err, dictionary.ErrNotFound) {
-			stats.DictionaryMiss = true
-			log.Printf("%s: No definition found.", vocab.Word)
-
-			// Search with lemma
-			definition, err = p.dictionary.Lookup(ctx, vocab.Stem)
-			if err != nil {
-				if errors.Is(err, dictionary.ErrNotFound) {
-					stats.DictionaryMiss = true
-					log.Printf("%s: No definition found.", vocab.Word)
-
-					return nil, stats, nil
-				}
-
-				return nil, stats, fmt.Errorf(
-					"look up definition for %q: %w",
-					vocab.Stem,
-					err,
-				)
-			}
-
-			stats.DictionaryMethod = "DWDS"
+		if err == nil {
+			stats.DefinitionCacheHit = true
+			stats.DictionaryFound = true
+			stats.DictionaryMethod = "cache_stem"
 			stats.ResolvedLemma = vocab.Stem
-
-			// Save definition.
-			if err := p.store.SaveDefinition(ctx, vocab.Word, *definition); err != nil {
-				return nil, stats, fmt.Errorf(
-					"save definition for %q: %w",
-					vocab.Word,
-					err,
-				)
-			}
 
 			return definition, stats, nil
 		}
 
+		if !errors.Is(err, storage.ErrNotFound) {
+			return nil, stats, fmt.Errorf(
+				"retrieve cached definition for %q: %w",
+				vocab.Stem,
+				err,
+			)
+		}
+	}
+
+	// 3. Try DWDS with the original word.
+	stats.DefinitionAPIRequests++
+	definition, err = p.dictionary.Lookup(ctx, vocab.Word)
+
+	if err == nil {
+		return p.saveDefinition(
+			ctx,
+			vocab.Word,
+			definition,
+			&stats,
+			"original_word",
+		)
+	}
+
+	if !errors.Is(err, dictionary.ErrNotFound) {
 		return nil, stats, fmt.Errorf(
 			"look up definition for %q: %w",
 			vocab.Word,
@@ -250,19 +220,35 @@ func (p *Processor) processVocabulary(
 		)
 	}
 
-	stats.DictionaryMethod = "DWDS"
-	stats.ResolvedLemma = vocab.Word
+	// 4. Try DWDS with Kindle's stem.
+	if vocab.Stem != "" && vocab.Stem != vocab.Word {
+		stats.DefinitionAPIRequests++
+		definition, err = p.dictionary.Lookup(ctx, vocab.Stem)
 
-	// Save definition.
-	if err := p.store.SaveDefinition(ctx, vocab.Word, *definition); err != nil {
-		return nil, stats, fmt.Errorf(
-			"save definition for %q: %w",
-			vocab.Word,
-			err,
-		)
+		if err == nil {
+			return p.saveDefinition(
+				ctx,
+				vocab.Word,
+				definition,
+				&stats,
+				"kindle_stem",
+			)
+		}
+
+		if !errors.Is(err, dictionary.ErrNotFound) {
+			return nil, stats, fmt.Errorf(
+				"look up definition for %q: %w",
+				vocab.Stem,
+				err,
+			)
+		}
 	}
 
-	return definition, stats, nil
+	// 5. Neither candidate was found.
+	stats.DictionaryMiss = true
+	stats.DictionaryFound = false
+
+	return nil, stats, nil
 }
 
 func (p *Processor) getOrTranslate(
@@ -307,6 +293,54 @@ func (p *Processor) getOrTranslate(
 	}
 
 	return translation, false, nil
+}
+
+func (p *Processor) saveDefinition(
+	ctx context.Context,
+	cacheKey string,
+	definition *dictionary.Definition,
+	stats *ProcessStats,
+	method string,
+) (*dictionary.Definition, ProcessStats, error) {
+	stats.DictionaryFound = true
+	stats.DictionaryMiss = false
+	stats.DictionaryMethod = method
+	stats.ResolvedLemma = definition.Word
+
+	if err := p.store.SaveDefinition(
+		ctx,
+		cacheKey,
+		*definition,
+	); err != nil {
+		return nil, *stats, fmt.Errorf(
+			"save definition for %q: %w",
+			cacheKey,
+			err,
+		)
+	}
+
+	return definition, *stats, nil
+}
+
+func (p *Processor) translateOptional(
+	ctx context.Context,
+	text string,
+	stats *ProcessStats,
+) (string, error) {
+	if text == "" {
+		return "", nil
+	}
+
+	translation, cached, err := p.getOrTranslate(
+		ctx,
+		text,
+		"de",
+		p.targetLanguage,
+	)
+
+	recordTranslationStats(stats, cached, err)
+
+	return translation, err
 }
 
 func definitionMeaning(definition *dictionary.Definition) string {
